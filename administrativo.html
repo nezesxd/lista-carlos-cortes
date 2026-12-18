@@ -51,6 +51,17 @@
                         style="padding: 10px; border-radius: 4px; border: 1px solid #444; background: #2a2d34; color: white; width: 100%; max-width: 300px;">
                 </div>
 
+                <div style="margin: 0 0 20px; padding: 16px; background: var(--sidebar-bg); border: 1px solid rgba(212,175,55,.35); border-left: 5px solid var(--gold); border-radius: 8px;">
+                    <div style="display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+                        <div>
+                            <h3 style="margin:0 0 6px;">🎉 Modo Feriado</h3>
+                            <p id="statusModoFeriado" style="margin:0; color:#aaa;">Carregando configuração...</p>
+                        </div>
+                        <button id="btnModoFeriado" type="button" class="btn-success" style="padding:12px 18px; border:0; border-radius:6px; cursor:pointer; font-weight:bold;">Ativar Modo Feriado</button>
+                    </div>
+                    <small style="display:block; margin-top:10px; color:#999; line-height:1.5;">A transferência é processada quando o site é aberto ou está em uso. Se todos fecharem o site à meia-noite, será executada na próxima abertura.</small>
+                </div>
+
                 <div id="adminFilaList">
                 </div>
             </section>
@@ -152,11 +163,18 @@
     <script type="module" src="js/admin.js"></script>
     <script>
         function showTab(tabId) {
-            // Esconde todas as abas
-            document.querySelectorAll('.tab-content').forEach(tab => tab.style.display = 'none');
-            // Mostra a aba que foi clicada
-            document.getElementById(tabId).style.display = 'block';
+            // Alterna o conteúdo e destaca a opção selecionada no menu.
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.style.display = tab.id === tabId ? 'block' : 'none';
+            });
+            document.querySelectorAll('.sidebar nav button').forEach(button => {
+                const selected = button.getAttribute('onclick')?.includes("'" + tabId + "'");
+                button.classList.toggle('active', Boolean(selected));
+                button.setAttribute('aria-current', selected ? 'page' : 'false');
+            });
         }
+        // Mantém a primeira aba destacada ao carregar o painel.
+        showTab('gerenciarFila');
     </script>
     <div id="toast-container"></div>
 </body>
