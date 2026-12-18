@@ -1,4 +1,5 @@
 import { db } from './firebase-config.js';
+import { iniciarVerificacaoModoFeriado, dataHojeBrasil } from './modo-feriado.js';
 import { collection, addDoc, onSnapshot, query, where, orderBy, serverTimestamp, getDocs, doc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const form = document.getElementById('filaForm');
@@ -32,6 +33,7 @@ async function carregarServicos() {
     const servicosRef = collection(db, "servicos");
     const snapshot = await getDocs(servicosRef);
 
+    if (!listaServicosDiv) return;
     listaServicosDiv.innerHTML = '';
 
     snapshot.forEach((doc) => {
@@ -52,6 +54,7 @@ function escutarFila(data) {
     const q = query(filaRef, where("data", "==", data), orderBy("timestamp", "asc"));
 
     onSnapshot(q, (snapshot) => {
+        if (!filaAtualUl) return;
         filaAtualUl.innerHTML = '';
         let posicao = 1;
 
@@ -90,17 +93,18 @@ onSnapshot(docHorarioRef, (docSnap) => {
     if (docSnap.exists()) {
         configuracaoHorario = docSnap.data(); // Guarda os dados atualizados
 
+        if (!horarioTexto) return;
         if (configuracaoHorario.is24h) {
             horarioTexto.innerHTML = "🕒 <strong>Atendimento 24 Horas</strong>";
         } else {
             horarioTexto.innerHTML = `🕒 Lista aberta das <strong>${configuracaoHorario.abertura} às ${configuracaoHorario.fechamento}</strong>`;
         }
-    } else {
+    } else if (horarioTexto) {
         horarioTexto.innerHTML = "🕒 Horários ainda não definidos pelo barbeiro.";
     }
 });
 // 3. Cadastrar Cliente na Fila com Verificação de Data Bloqueada
-form.addEventListener('submit', async (e) => {
+if (form) form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
 
@@ -136,7 +140,11 @@ form.addEventListener('submit', async (e) => {
         }
     }
 
-    const data = dataInput.value;
+    const data = dataInput?.value;
+    if (!data) {
+        mostrarNotificacao('Selecione uma data para entrar na fila.', 'error');
+        return;
+    }
     // VERIFICAÇÃO DE DATA BLOQUEADA
     const datasRef = collection(db, "datas_indisponiveis");
     const bloqueioQuery = query(datasRef, where("data", "==", data));
@@ -177,7 +185,7 @@ form.addEventListener('submit', async (e) => {
         form.reset();
 
         // Define a data de volta para a que o usuário estava olhando
-        dataInput.value = data;
+        if (dataInput) dataInput.value = data;
 
     } catch (error) {
         console.error("Erro ao entrar na fila: ", error);
@@ -187,15 +195,15 @@ form.addEventListener('submit', async (e) => {
 });
 
 // Inicialização
-const hoje = new Date().toISOString().split('T')[0];
-dataInput.value = hoje;
+const hoje = dataHojeBrasil();
+iniciarVerificacaoModoFeriado(db);
+if (dataInput) {
+    dataInput.value = hoje;
+    escutarFila(hoje);
+    // Atualiza a fila se o cliente mudar a data no calendário
+    dataInput.addEventListener('change', (e) => escutarFila(e.target.value));
+}
 carregarServicos();
-escutarFila(hoje);
-
-// Atualiza a fila se o cliente mudar a data no calendário
-dataInput.addEventListener('change', (e) => {
-    escutarFila(e.target.value);
-});
 
 // ==========================================
 // TELA DE BEM-VINDO (SPLASH SCREEN)
