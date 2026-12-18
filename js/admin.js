@@ -1,4 +1,5 @@
 import { db } from './firebase-config.js';
+import { obterModoFeriado, definirModoFeriado, iniciarVerificacaoModoFeriado, dataHojeBrasil } from './modo-feriado.js';
 import { collection, onSnapshot, query, where, orderBy, updateDoc, doc, addDoc, deleteDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 // ==========================================
 // 1. GERENCIAR FILA (COM FILTRO DE DATA)
@@ -122,6 +123,55 @@ window.alterarStatus = async function (id, novoStatus) {
 }
 
 
+
+// ==========================================
+// MODO FERIADO (SEM CLOUD FUNCTIONS / SCHEDULER)
+// ==========================================
+const btnModoFeriado = document.getElementById('btnModoFeriado');
+const statusModoFeriado = document.getElementById('statusModoFeriado');
+
+function atualizarVisualModoFeriado(ativo) {
+    if (btnModoFeriado) {
+        btnModoFeriado.textContent = ativo ? '⏸ Desativar Modo Feriado' : '🎉 Ativar Modo Feriado';
+        btnModoFeriado.style.background = ativo ? '#9b2c2c' : 'var(--gold)';
+        btnModoFeriado.style.color = ativo ? '#fff' : '#111';
+    }
+    if (statusModoFeriado) {
+        statusModoFeriado.textContent = ativo
+            ? 'ATIVADO — clientes pendentes serão transferidos na virada do dia.'
+            : 'DESATIVADO — funcionamento normal da fila.';
+        statusModoFeriado.style.color = ativo ? '#d4af37' : '#aaa';
+    }
+}
+
+async function sincronizarModoFeriado() {
+    try {
+        const config = await obterModoFeriado(db);
+        atualizarVisualModoFeriado(Boolean(config.ativo));
+    } catch (error) {
+        console.error('Erro ao consultar Modo Feriado:', error);
+    }
+}
+
+if (btnModoFeriado) {
+    btnModoFeriado.addEventListener('click', async () => {
+        btnModoFeriado.disabled = true;
+        try {
+            const config = await obterModoFeriado(db);
+            await definirModoFeriado(db, !config.ativo);
+            await sincronizarModoFeriado();
+            mostrarNotificacao(!config.ativo ? 'Modo Feriado ativado!' : 'Modo Feriado desativado.', 'success');
+        } catch (error) {
+            console.error('Erro ao alterar Modo Feriado:', error);
+            mostrarNotificacao('Não foi possível alterar o Modo Feriado.', 'error');
+        } finally {
+            btnModoFeriado.disabled = false;
+        }
+    });
+}
+
+sincronizarModoFeriado();
+iniciarVerificacaoModoFeriado(db);
 
 // ==========================================
 // 2. FINANCEIRO (COM FILTROS)
@@ -466,7 +516,7 @@ window.salvarHorarios = async function() {
 // INICIALIZAÇÃO DO SISTEMA
 // ==========================================
 
-const dataHoje = new Date().toISOString().split('T')[0];
+const dataHoje = dataHojeBrasil();
 if (document.getElementById('dataFilaAdmin')) document.getElementById('dataFilaAdmin').value = dataHoje;
 carregarFilaAdmin(dataHoje);
 
